@@ -4,20 +4,37 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from huggingface_hub import HfApi, hf_hub_download, hf_hub_url
-from tqdm import tqdm
 
-# 1. Загружаем переменные окружения
+# Загружаем переменные окружения
 load_dotenv()
 
-# 2. Константа со списком моделей
+# Список репозиториев
 MODEL_LIST = [
-    "bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4",
-    "RedHatAI/gemma-4-26B-A4B-it-NVFP4",
-    # Добавьте нужные репозитории
+    "unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF",
+    "unsloth/Qwen3.6-27B-MTP-GGUF",
+    "unsloth/gemma-4-12b-it-GGUF",
 ]
 
-# 3. Директория для хранения (по умолчанию ./models или из .env)
+# Список отдельных файлов в репозиториях для скачивания
+TARGET_FILES = {
+    "unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF": [
+        "Devstral-Small-2-24B-Instruct-2512-IQ4_XS.gguf",
+    ],
+    "unsloth/Qwen3.6-27B-MTP-GGUF":[
+        "Qwen3.6-27B-IQ4_XS.gguf",
+        "Qwen3.6-27B-Q4_K_M.gguf",
+    ],
+    "unsloth/gemma-4-12b-it-GGUF":[
+        "gemma-4-12b-it-UD-Q6_K_XL.gguf",
+        "gemma-4-12b-it-Q8_0.gguf",
+        "MTP/gemma-4-12B-it-MTP-Q8_0.gguf",
+    ],
+}
+
+# Директория для хранения
 MODELS_DIR = Path(os.getenv("HF_MODELS_DIR", "models"))
+
+# Токен Hugginface для ускорения скачивания и обхода ошибок 429
 HF_TOKEN = os.getenv("HF_TOKEN")
 
 # Логирование для прозрачности процесса
@@ -48,8 +65,11 @@ def download_model(repo_id: str) -> None:
 
     api = HfApi()
     # Получаем список всех файлов в репозитории
+    target_files = TARGET_FILES.get(repo_id, [])
     try:
         remote_files = api.list_repo_files(repo_id=repo_id, token=HF_TOKEN)
+        if target_files:
+            remote_files = [x for x in remote_files if x in target_files]
     except Exception as e:
         logger.error(f"❌ Ошибка получения списка файлов для {repo_id}: {e}")
         return
